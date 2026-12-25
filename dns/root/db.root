@@ -1,0 +1,28 @@
+; =============================================================================
+; ROOT zone "."  (served by netplay-dns-root, 172.31.0.10)
+; A zone file lists records:  NAME  [TTL]  CLASS  TYPE  DATA
+; ";" starts a comment.
+; =============================================================================
+
+; Every relative name in this file is relative to "." (the root).
+$ORIGIN .
+; Default TTL: resolvers may cache these answers for 3600 s (1 hour).
+$TTL 3600
+
+; SOA = Start Of Authority: "this server is the boss of this zone".
+; Fields: primary server, admin e-mail (first "." = "@"), then
+;   serial (version number), refresh, retry, expire, negative-cache TTL.
+@               IN SOA  a.root. hostmaster.root. ( 100 3600 600 86400 300 )
+
+; NS = which server is authoritative for the root: a.root.
+@               IN NS   a.root.
+; A record: IP address of that root server (matches dns/resolver/root.hints).
+a.root.         IN A    172.31.0.10
+
+; DELEGATION: the "test." top-level domain is handled by another server.
+; This NS record is a "referral" - the root does not know www.netplay.test,
+; it only says "go ask ns1.tld.test".
+test.           IN NS   ns1.tld.test.
+; GLUE record: the IP of ns1.tld.test. Without it the resolver would need
+; to resolve ns1.tld.test inside test. - which it cannot reach yet (chicken and egg).
+ns1.tld.test.   IN A    172.31.0.11

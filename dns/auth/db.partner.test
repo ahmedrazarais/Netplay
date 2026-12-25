@@ -1,0 +1,13 @@
+; =============================================================================
+; partner.test - a second, independent mail domain (same answers for everyone).
+; =============================================================================
+$ORIGIN partner.test.
+$TTL 300
+
+@       IN SOA  ns1.partner.test. hostmaster.partner.test. ( 100 3600 600 86400 30 )
+@       IN NS   ns1.partner.test.
+ns1     IN A    172.31.0.12
+
+; Mail for @partner.test is delivered to mail.partner.test (priority 10).
+@       IN MX   10 mail.partner.test.
+mail    IN A    172.31.0.26

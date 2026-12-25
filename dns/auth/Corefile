@@ -1,0 +1,55 @@
+# =============================================================================
+# AUTHORITATIVE server for netplay.test and partner.test (172.31.0.12).
+#
+# GEO-DNS ("two regions"): the "view" plugin picks a different zone file
+# depending on WHO is asking (source IP of the DNS query):
+#   region A = resolver-a (172.31.0.21), client-a (172.31.0.101), subnet 172.31.1.0/24
+#   region B = resolver-b (172.31.0.22), client-b (172.31.0.102), subnet 172.31.2.0/24
+#   everyone else = default zone file
+# Region A gets www -> edge1, region B gets www -> edge2, default -> HAProxy.
+# Server blocks are tried top to bottom; the first whose view matches wins.
+# =============================================================================
+
+# ---- netplay.test as seen from REGION A --------------------------------------
+netplay.test {
+    view region-a {
+        expr incidr(client_ip(), '172.31.1.0/24') || incidr(client_ip(), '172.31.0.21/32') || incidr(client_ip(), '172.31.0.101/32')
+    }
+    # "reload 2s": check every 2 s whether the SOA serial changed and reload
+    # (used by the TTL experiment, which edits this file while running).
+    file /etc/coredns/db.netplay.test.region-a {
+        reload 2s
+    }
+    log
+    errors
+}
+
+# ---- netplay.test as seen from REGION B --------------------------------------
+netplay.test {
+    view region-b {
+        expr incidr(client_ip(), '172.31.2.0/24') || incidr(client_ip(), '172.31.0.22/32') || incidr(client_ip(), '172.31.0.102/32')
+    }
+    file /etc/coredns/db.netplay.test.region-b {
+        reload 2s
+    }
+    log
+    errors
+}
+
+# ---- netplay.test for everyone else (default, no view = matches all) --------
+netplay.test {
+    file /etc/coredns/db.netplay.test {
+        reload 2s
+    }
+    log
+    errors
+}
+
+# ---- partner.test (same answers for everyone) --------------------------------
+partner.test {
+    file /etc/coredns/db.partner.test {
+        reload 2s
+    }
+    log
+    errors
+}
