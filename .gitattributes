@@ -1,0 +1,8 @@
+# Force Linux (LF) line endings for every text file.
+# WHY: bash scripts with Windows CRLF endings fail with "bad interpreter" or "$'\r': command not found".
+* text=auto eol=lf
+
+# Binary files must never be touched.
+*.png binary
+*.pdf binary
+*.pcap binary
