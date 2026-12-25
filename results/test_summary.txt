@@ -1,0 +1,13 @@
+NetPlay test run 2026-12-25 17:16:19
+LB_URL=http://localhost:8000 EDGE1_URL=http://localhost:8081
+----------------------------------------------------------------
+PASS  core services up                   7 running, video-prep exit 0
+PASS  DASH manifest via LB               HTTP 200, 4 representations
+PASS  cache MISS then HIT (edge1)        1st=MISS 2nd=HIT
+PASS  LB failover (edge1 stopped)        12/12 OK, served by:      6 edge2       6 edge3 
+PASS  packet loss applies (edge3 30%)    netem active; measured ping: 46% packet loss
+PASS  rate limiting (origin)             40 fast requests: 13 x 200, 27 x 429
+PASS  DNS resolves (geo + MX)            A->172.30.0.11 (edge1) B->172.30.0.12 (edge2) MX=10 mail.partner.test.
+PASS  mail send/receive (SMTP+IMAP)      alice@netplay.test -> carol@partner.test delivered
+----------------------------------------------------------------
+TOTAL: 8 passed, 0 failed, 0 skipped
