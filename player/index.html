@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<!--
+  NetPlay player page.
+  * dash.js (from a public CDN) plays /dash/manifest.mpd through HAProxy.
+  * Shows current quality, buffer level, estimated bandwidth and a live chart.
+  * Every 2 s it sends a HEAD request for the manifest and shows which edge
+    served it (X-LB-Server / X-Served-By) and whether it was a cache HIT/MISS.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>NetPlay Player</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- dash.js: the open-source MPEG-DASH reference player (pinned version). -->
+  <script src="https://cdn.dashjs.org/v4.7.4/dash.all.min.js"></script>
+  <!-- Chart.js for the live chart (pinned version). -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    body { font-family: system-ui, Arial, sans-serif; margin: 0; background: #111; color: #eee; }
+    header { padding: 12px 20px; background: #b20710; font-size: 20px; font-weight: bold; }
+    main { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; padding: 16px; }
+    video { width: 100%; background: #000; border-radius: 6px; }
+    .card { background: #1e1e1e; border-radius: 6px; padding: 12px; margin-bottom: 12px; }
+    .metric { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid #333; }
+    .metric b { color: #ffb4b4; }
+    button { background: #333; color: #eee; border: 1px solid #555; padding: 6px 10px; border-radius: 4px; cursor: pointer; margin: 2px; }
+    button.active { background: #b20710; }
+    small { color: #999; }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<header>NetPlay - DASH adaptive streaming lab</header>
+<main>
+  <section>
+    <video id="video" controls muted></video>
+    <div class="card">
+      <canvas id="chart" height="110"></canvas>
+      <small>Chart: buffer level (s), estimated bandwidth (kbit/s) and selected bitrate (kbit/s) over time.</small>
+    </div>
+  </section>
+  <section>
+    <div class="card">
+      <div class="metric"><span>Current quality</span><b id="quality">-</b></div>
+      <div class="metric"><span>Bitrate</span><b id="bitrate">-</b></div>
+      <div class="metric"><span>Buffer level</span><b id="buffer">-</b></div>
+      <div class="metric"><span>Estimated bandwidth</span><b id="bandwidth">-</b></div>
+      <div class="metric"><span>Quality switches</span><b id="switches">0</b></div>
+    </div>
+    <div class="card">
+      <div class="metric"><span>Load balancer chose</span><b id="lbserver">-</b></div>
+      <div class="metric"><span>Edge (X-Served-By)</span><b id="servedby">-</b></div>
+      <div class="metric"><span>Manifest cache status</span><b id="cachestatus">-</b></div>
+      <small>Refreshed every 2 s with a HEAD request to /dash/manifest.mpd</small>
+    </div>
+    <div class="card">
+      <div>Quality mode:</div>
+      <div id="qbuttons"><button id="auto" class="active">Auto (ABR)</button></div>
+      <small>Auto lets dash.js pick by bandwidth. Forcing a quality disables ABR.</small>
+    </div>
+    <div class="card">
+      <small>Try it: run <code>bash scripts/set_bandwidth.sh edge1 500kbit</code> (and edge2, edge3)
+      and watch the quality drop instead of the video freezing.</small>
+    </div>
+  </section>
+</main>
+
+<script>
+  // ---- 1. Create the dash.js player and start playback ----------------------
+  const MANIFEST = '/dash/manifest.mpd';   // relative URL: goes through HAProxy
+  const video = document.getElementById('video');
+  const player = dashjs.MediaPlayer().create();
+  // Enable automatic bitrate switching (ABR) for video.
+  player.updateSettings({ streaming: { abr: { autoSwitchBitrate: { video: true } } } });
+  player.initialize(video, MANIFEST, true);
+  // Loop the 30 s clip so the experiment can run for a long time.
+  video.loop = true;
+
+  let switches = 0;
+
+  // ---- 2. When the manifest is loaded, create one button per quality -------
+  player.on(dashjs.MediaPlayer.events.STREAM_INITIALIZED, () => {
+    const list = player.getBitrateInfoListFor('video');
+    const box = document.getElementById('qbuttons');
+    list.forEach((q) => {
+      const b = document.createElement('button');
+      b.textContent = q.height + 'p';
+      b.onclick = () => {
+        // Turn ABR off and force this quality.
+        player.updateSettings({ streaming: { abr: { autoSwitchBitrate: { video: false } } } });
+        player.setQualityFor('video', q.qualityIndex, true);
+        document.querySelectorAll('#qbuttons button').forEach(x => x.classList.remove('active'));
+        b.classList.add('active');
+      };
+      box.appendChild(b);
+    });
+  });
+
+  // "Auto" button re-enables ABR.
+  document.getElementById('auto').onclick = (e) => {
+    player.updateSettings({ streaming: { abr: { autoSwitchBitrate: { video: true } } } });
+    document.querySelectorAll('#qbuttons button').forEach(x => x.classList.remove('active'));
+    e.target.classList.add('active');
+  };
+
+  // Count every time the rendered quality changes.
+  player.on(dashjs.MediaPlayer.events.QUALITY_CHANGE_RENDERED, (e) => {
+    if (e.mediaType === 'video') {
+      switches += 1;
+      document.getElementById('switches').textContent = switches;
+    }
+  });
+
+  // ---- 3. Live chart --------------------------------------------------------
+  const chart = new Chart(document.getElementById('chart'), {
+    type: 'line',
+    data: { labels: [], datasets: [
+      { label: 'Buffer (s)', data: [], yAxisID: 'y1', borderColor: '#4caf50', tension: 0.2 },
+      { label: 'Bandwidth estimate (kbit/s)', data: [], yAxisID: 'y2', borderColor: '#2196f3', tension: 0.2 },
+      { label: 'Selected bitrate (kbit/s)', data: [], yAxisID: 'y2', borderColor: '#ff5252', stepped: true }
+    ]},
+    options: {
+      animation: false,
+      scales: {
+        y1: { position: 'left', title: { display: true, text: 'seconds' } },
+        y2: { position: 'right', title: { display: true, text: 'kbit/s' }, grid: { drawOnChartArea: false } }
+      },
+      plugins: { legend: { labels: { color: '#ddd' } } }
+    }
+  });
+
+  // ---- 4. Every second read the player's metrics ----------------------------
+  setInterval(() => {
+    const list = player.getBitrateInfoListFor('video') || [];
+    const idx = player.getQualityFor('video');
+    const q = list[idx];
+    const buffer = player.getDashMetrics().getCurrentBufferLevel('video') || 0;
+    // dash.js's own throughput estimate in kbit/s (moving average of segment downloads).
+    const bw = player.getAverageThroughput('video') || 0;
+    const kbps = q ? Math.round(q.bitrate / 1000) : 0;
+
+    document.getElementById('quality').textContent = q ? (q.width + 'x' + q.height) : '-';
+    document.getElementById('bitrate').textContent = kbps + ' kbit/s';
+    document.getElementById('buffer').textContent = buffer.toFixed(1) + ' s';
+    document.getElementById('bandwidth').textContent = Math.round(bw) + ' kbit/s';
+
+    // Keep the last 120 points (2 minutes).
+    const d = chart.data;
+    d.labels.push(new Date().toLocaleTimeString());
+    d.datasets[0].data.push(buffer);
+    d.datasets[1].data.push(Math.round(bw));
+    d.datasets[2].data.push(kbps);
+    if (d.labels.length > 120) { d.labels.shift(); d.datasets.forEach(s => s.data.shift()); }
+    chart.update();
+  }, 1000);
+
+  // ---- 5. Every 2 s ask which edge served us (HAProxy + edge headers) ------
+  setInterval(async () => {
+    try {
+      const r = await fetch(MANIFEST, { method: 'HEAD', cache: 'no-store' });
+      document.getElementById('lbserver').textContent = r.headers.get('X-LB-Server') || '-';
+      document.getElementById('servedby').textContent = r.headers.get('X-Served-By') || '-';
+      document.getElementById('cachestatus').textContent = r.headers.get('X-Cache-Status') || '-';
+    } catch (e) {
+      document.getElementById('lbserver').textContent = 'error: ' + e;
+    }
+  }, 2000);
+</script>
+</body>
+</html>
