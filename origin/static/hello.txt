@@ -1,0 +1,2 @@
+Hello from the NetPlay origin server.
+This tiny file is used by the rate-limit and flood demos.

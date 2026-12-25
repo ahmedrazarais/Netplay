@@ -1,0 +1,14 @@
+# =============================================================================
+# ROOT DNS server (our private version of the 13 real root servers).
+# It only knows: "for anything ending in .test, ask the TLD server".
+# =============================================================================
+
+# Serve the root zone "." on port 53.
+. {
+    # Load records from the zone file below.
+    file /etc/coredns/db.root
+    # Print every query to stdout ("docker logs netplay-dns-root").
+    log
+    # Print errors.
+    errors
+}

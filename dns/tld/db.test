@@ -1,0 +1,20 @@
+; =============================================================================
+; TLD zone "test."  (served by netplay-dns-tld, 172.31.0.11)
+; =============================================================================
+
+; Names without a trailing dot get ".test." appended.
+$ORIGIN test.
+$TTL 3600
+
+; This server is authoritative for "test.".
+@               IN SOA  ns1.tld.test. hostmaster.test. ( 100 3600 600 86400 300 )
+@               IN NS   ns1.tld.test.
+ns1.tld         IN A    172.31.0.11
+
+; Delegation of netplay.test to the authoritative server (+ glue A record).
+netplay         IN NS   ns1.netplay.test.
+ns1.netplay     IN A    172.31.0.12
+
+; Delegation of partner.test (same physical server, different zone).
+partner         IN NS   ns1.partner.test.
+ns1.partner     IN A    172.31.0.12

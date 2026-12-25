@@ -1,0 +1,5 @@
+; Root hints: the ONLY thing a recursive resolver must know in advance -
+; where the root servers are. Real resolvers list the 13 real roots
+; (a.root-servers.net ...). Ours lists only our private root server.
+.                        3600000      NS    a.root.
+a.root.                  3600000      A     172.31.0.10

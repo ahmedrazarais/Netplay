@@ -1,0 +1,34 @@
+; =============================================================================
+; netplay.test - DEFAULT view (clients that are not in region A or B).
+; =============================================================================
+$ORIGIN netplay.test.
+; Default TTL 300 s (5 min) for records without their own TTL.
+$TTL 300
+
+; Start of authority. Serial 100 - increase it whenever you edit this file,
+; otherwise CoreDNS's "reload" will ignore the change.
+@       IN SOA  ns1.netplay.test. hostmaster.netplay.test. ( 100 3600 600 86400 30 )
+
+; The name server for this zone (and its address).
+@       IN NS   ns1.netplay.test.
+ns1     IN A    172.31.0.12
+
+; Bare domain and "lb" -> the HAProxy load balancer.
+@       IN A    172.30.0.20
+lb      IN A    172.30.0.20
+
+; www = the name viewers type. Default view: send them to the load balancer.
+; Short TTL (30 s) so changes (failover) reach viewers quickly.
+www  30 IN A    172.30.0.20
+
+; Individual servers (handy for testing).
+origin  IN A    172.30.0.10
+edge1   IN A    172.30.0.11
+edge2   IN A    172.30.0.12
+edge3   IN A    172.30.0.13
+web     IN A    172.30.0.30
+
+; MX = "mail for @netplay.test goes to mail.netplay.test" (priority 10;
+; lower number = preferred when there are several MX records).
+@       IN MX   10 mail.netplay.test.
+mail    IN A    172.31.0.25

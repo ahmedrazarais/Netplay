@@ -1,0 +1,10 @@
+# =============================================================================
+# TLD server for ".test" (like the real servers for .com or .pk).
+# It knows which server is authoritative for each second-level domain.
+# =============================================================================
+
+test {
+    file /etc/coredns/db.test
+    log
+    errors
+}

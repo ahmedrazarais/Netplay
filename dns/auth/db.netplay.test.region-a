@@ -1,0 +1,27 @@
+; =============================================================================
+; netplay.test - REGION A view. Identical to the default zone EXCEPT "www",
+; which points to edge1 (the edge "closest" to region A).
+; =============================================================================
+$ORIGIN netplay.test.
+$TTL 300
+
+; Serial 100. scripts/dns_ttl_experiment.sh temporarily rewrites this file
+; with a bigger serial and restores it afterwards.
+@       IN SOA  ns1.netplay.test. hostmaster.netplay.test. ( 100 3600 600 86400 30 )
+@       IN NS   ns1.netplay.test.
+ns1     IN A    172.31.0.12
+
+@       IN A    172.30.0.20
+lb      IN A    172.30.0.20
+
+; REGION A viewers -> edge1.
+www  30 IN A    172.30.0.11
+
+origin  IN A    172.30.0.10
+edge1   IN A    172.30.0.11
+edge2   IN A    172.30.0.12
+edge3   IN A    172.30.0.13
+web     IN A    172.30.0.30
+
+@       IN MX   10 mail.netplay.test.
+mail    IN A    172.31.0.25

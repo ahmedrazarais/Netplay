@@ -1,0 +1,17 @@
+# Real secrets live in .env (copied from .env.example). Never commit it.
+.env
+
+# Generated experiment output. Keep the folder (via .gitkeep) but not the data.
+results/*
+!results/.gitkeep
+
+# Temporary files created by scripts/test_all.sh cache test.
+origin/static/test-*.txt
+
+# Backup made by the DNS TTL experiment while it edits a zone file.
+dns/auth/*.bak
+
+# Python cache files.
+__pycache__/
+*.pyc
+.venv/

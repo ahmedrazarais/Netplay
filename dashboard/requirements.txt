@@ -1,0 +1,7 @@
+# Web framework + server
+fastapi==0.115.6
+uvicorn==0.32.1
+# Async HTTP client used by scripts/flood.py when run from the dashboard
+aiohttp==3.11.10
+# Charts (PNG) produced by scripts/benchmark_protocols.py
+matplotlib==3.9.3
